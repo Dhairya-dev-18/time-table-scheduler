@@ -1,0 +1,1827 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>StudyFlow — Student Scheduler</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,300&display=swap" rel="stylesheet">
+<style>
+/* ============================================================
+   CSS VARIABLES & RESET
+   ============================================================ */
+:root {
+  --bg: #0d0f14;
+  --bg2: #13161e;
+  --bg3: #1a1d28;
+  --surface: #1f2335;
+  --surface2: #252a3d;
+  --border: rgba(255,255,255,0.07);
+  --border2: rgba(255,255,255,0.12);
+  --text: #e8eaf0;
+  --text2: #9ba3c0;
+  --text3: #6b7299;
+  --accent: #7c8cff;
+  --accent2: #a78bfa;
+  --accent-glow: rgba(124,140,255,0.25);
+  --green: #34d399;
+  --orange: #fb923c;
+  --red: #f87171;
+  --yellow: #fbbf24;
+  --pink: #f472b6;
+  --cyan: #22d3ee;
+
+  /* Category colors */
+  --cat-study: #7c8cff;
+  --cat-exercise: #34d399;
+  --cat-break: #fbbf24;
+  --cat-revision: #f472b6;
+  --cat-meal: #fb923c;
+  --cat-sleep: #a78bfa;
+  --cat-other: #22d3ee;
+
+  --radius: 14px;
+  --radius-sm: 8px;
+  --shadow: 0 8px 32px rgba(0,0,0,0.4);
+  --shadow-sm: 0 2px 12px rgba(0,0,0,0.25);
+  --font: 'DM Sans', sans-serif;
+  --font-display: 'Syne', sans-serif;
+  --transition: all 0.22s cubic-bezier(0.4,0,0.2,1);
+}
+
+[data-theme="light"] {
+  --bg: #f0f2f8;
+  --bg2: #e8eaf2;
+  --bg3: #dfe1ed;
+  --surface: #ffffff;
+  --surface2: #f7f8fc;
+  --border: rgba(0,0,0,0.07);
+  --border2: rgba(0,0,0,0.12);
+  --text: #1a1d2e;
+  --text2: #4a5080;
+  --text3: #7880a8;
+  --accent: #5865f2;
+  --accent-glow: rgba(88,101,242,0.18);
+  --shadow: 0 8px 32px rgba(0,0,0,0.1);
+  --shadow-sm: 0 2px 12px rgba(0,0,0,0.07);
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; }
+body {
+  font-family: var(--font);
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  transition: background 0.3s, color 0.3s;
+  overflow-x: hidden;
+}
+
+/* Scrollbar */
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--surface2); border-radius: 99px; }
+
+/* ============================================================
+   LAYOUT
+   ============================================================ */
+.app-wrapper { display: flex; min-height: 100vh; }
+
+/* Sidebar */
+.sidebar {
+  width: 240px;
+  min-height: 100vh;
+  background: var(--bg2);
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  padding: 24px 16px;
+  position: fixed;
+  top: 0; left: 0;
+  z-index: 100;
+  transition: transform 0.3s cubic-bezier(0.4,0,0.2,1);
+}
+.sidebar-logo {
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 800;
+  color: var(--text);
+  margin-bottom: 32px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 8px;
+}
+.logo-dot {
+  width: 10px; height: 10px;
+  background: var(--accent);
+  border-radius: 50%;
+  box-shadow: 0 0 12px var(--accent-glow);
+  animation: pulse 2s infinite;
+}
+@keyframes pulse {
+  0%,100% { transform: scale(1); opacity:1; }
+  50% { transform: scale(1.3); opacity:0.7; }
+}
+.nav-section {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text3);
+  padding: 0 8px;
+  margin-bottom: 8px;
+  margin-top: 20px;
+}
+.nav-btn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text2);
+  transition: var(--transition);
+  border: none;
+  background: transparent;
+  width: 100%;
+  text-align: left;
+  margin-bottom: 2px;
+}
+.nav-btn:hover { background: var(--surface); color: var(--text); }
+.nav-btn.active { background: var(--accent-glow); color: var(--accent); }
+.nav-btn svg { flex-shrink: 0; opacity: 0.8; }
+.nav-btn.active svg { opacity: 1; }
+.sidebar-bottom { margin-top: auto; padding-top: 16px; border-top: 1px solid var(--border); }
+
+/* Main content */
+.main { margin-left: 240px; flex: 1; padding: 28px 32px; max-width: 1200px; }
+
+/* Top bar */
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 28px;
+}
+.topbar-left h1 {
+  font-family: var(--font-display);
+  font-size: 26px;
+  font-weight: 700;
+  color: var(--text);
+}
+.topbar-left p { color: var(--text2); font-size: 14px; margin-top: 2px; }
+.topbar-right { display: flex; align-items: center; gap: 10px; }
+
+/* Buttons */
+.btn {
+  padding: 9px 18px;
+  border-radius: var(--radius-sm);
+  border: none;
+  cursor: pointer;
+  font-family: var(--font);
+  font-size: 14px;
+  font-weight: 500;
+  transition: var(--transition);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.btn-primary {
+  background: var(--accent);
+  color: #fff;
+  box-shadow: 0 4px 16px var(--accent-glow);
+}
+.btn-primary:hover { transform: translateY(-1px); box-shadow: 0 6px 20px var(--accent-glow); }
+.btn-ghost {
+  background: var(--surface);
+  color: var(--text2);
+  border: 1px solid var(--border2);
+}
+.btn-ghost:hover { background: var(--surface2); color: var(--text); }
+.btn-icon {
+  padding: 9px;
+  background: var(--surface);
+  color: var(--text2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+.btn-icon:hover { background: var(--surface2); color: var(--text); }
+.btn-danger { background: rgba(248,113,113,0.12); color: var(--red); border: 1px solid rgba(248,113,113,0.2); }
+.btn-danger:hover { background: rgba(248,113,113,0.2); }
+.btn-sm { padding: 6px 12px; font-size: 13px; }
+
+/* Cards */
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 20px;
+  transition: var(--transition);
+}
+.card:hover { border-color: var(--border2); }
+
+/* ============================================================
+   DASHBOARD / STATS
+   ============================================================ */
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 16px;
+  margin-bottom: 24px;
+}
+.stat-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 18px 20px;
+  position: relative;
+  overflow: hidden;
+}
+.stat-card::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 3px;
+  background: var(--accent-color, var(--accent));
+  border-radius: 99px 99px 0 0;
+}
+.stat-card-label {
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--text3);
+  margin-bottom: 8px;
+}
+.stat-card-value {
+  font-family: var(--font-display);
+  font-size: 32px;
+  font-weight: 700;
+  color: var(--text);
+  line-height: 1;
+}
+.stat-card-sub { font-size: 12px; color: var(--text3); margin-top: 6px; }
+
+/* Progress bar */
+.progress-section { margin-bottom: 24px; }
+.progress-label {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 10px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text2);
+}
+.progress-bar {
+  height: 8px;
+  background: var(--bg3);
+  border-radius: 99px;
+  overflow: hidden;
+}
+.progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--accent), var(--accent2));
+  border-radius: 99px;
+  transition: width 0.6s cubic-bezier(0.4,0,0.2,1);
+  box-shadow: 0 0 12px var(--accent-glow);
+}
+
+/* Motivational quote */
+.quote-card {
+  background: linear-gradient(135deg, var(--accent-glow), rgba(167,139,250,0.08));
+  border: 1px solid rgba(124,140,255,0.2);
+  border-radius: var(--radius);
+  padding: 18px 22px;
+  margin-bottom: 24px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.quote-icon { font-size: 28px; flex-shrink: 0; }
+.quote-text { font-size: 14px; font-style: italic; color: var(--text2); line-height: 1.6; }
+.quote-author { font-size: 12px; font-weight: 600; color: var(--accent); margin-top: 4px; }
+
+/* ============================================================
+   TIMETABLE VIEW
+   ============================================================ */
+.timetable-grid { position: relative; }
+.time-slot {
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
+  min-height: 70px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border);
+  position: relative;
+  transition: var(--transition);
+}
+.time-slot:hover { background: rgba(255,255,255,0.01); }
+.time-slot.current-hour .time-label { color: var(--accent); }
+.time-slot.current-hour::after {
+  content: '';
+  position: absolute;
+  left: 0; right: 0;
+  top: 0;
+  height: 2px;
+  background: var(--accent);
+  border-radius: 2px;
+}
+.time-label {
+  width: 58px;
+  flex-shrink: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text3);
+  padding-top: 4px;
+  text-align: right;
+  font-family: var(--font-display);
+}
+.slot-content {
+  flex: 1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-height: 52px;
+  padding: 4px;
+  border-radius: var(--radius-sm);
+  transition: var(--transition);
+}
+.slot-content.drag-over {
+  background: var(--accent-glow);
+  border: 2px dashed var(--accent);
+}
+.slot-add-btn {
+  opacity: 0;
+  transition: var(--transition);
+  font-size: 11px;
+  padding: 4px 10px;
+  color: var(--text3);
+  background: var(--bg3);
+  border: 1px dashed var(--border2);
+  border-radius: 6px;
+  cursor: pointer;
+  align-self: center;
+}
+.time-slot:hover .slot-add-btn { opacity: 1; }
+
+/* Task chips */
+.task-chip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: grab;
+  transition: var(--transition);
+  position: relative;
+  max-width: 100%;
+  border: 1px solid transparent;
+  animation: chipIn 0.25s ease;
+  user-select: none;
+}
+@keyframes chipIn {
+  from { opacity:0; transform: scale(0.92) translateY(4px); }
+  to { opacity:1; transform: scale(1) translateY(0); }
+}
+.task-chip:hover { transform: translateY(-1px); box-shadow: var(--shadow-sm); }
+.task-chip.completed {
+  opacity: 0.45;
+  text-decoration: line-through;
+}
+.task-chip:active { cursor: grabbing; transform: scale(1.02); }
+.task-chip-label { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.task-chip-actions {
+  display: flex;
+  gap: 4px;
+  opacity: 0;
+  transition: var(--transition);
+}
+.task-chip:hover .task-chip-actions { opacity: 1; }
+.chip-action-btn {
+  width: 20px; height: 20px;
+  border-radius: 4px;
+  border: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+  background: rgba(0,0,0,0.2);
+  color: currentColor;
+  transition: var(--transition);
+}
+.chip-action-btn:hover { background: rgba(0,0,0,0.35); }
+.priority-dot {
+  width: 7px; height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.priority-high { background: var(--red); box-shadow: 0 0 6px rgba(248,113,113,0.5); }
+.priority-medium { background: var(--orange); }
+.priority-low { background: var(--green); }
+
+/* Category colors */
+.cat-study { background: rgba(124,140,255,0.15); border-color: rgba(124,140,255,0.3); color: #a5b4ff; }
+.cat-exercise { background: rgba(52,211,153,0.12); border-color: rgba(52,211,153,0.3); color: #6ee7b7; }
+.cat-break { background: rgba(251,191,36,0.12); border-color: rgba(251,191,36,0.3); color: #fcd34d; }
+.cat-revision { background: rgba(244,114,182,0.12); border-color: rgba(244,114,182,0.3); color: #f9a8d4; }
+.cat-meal { background: rgba(251,146,60,0.12); border-color: rgba(251,146,60,0.3); color: #fdba74; }
+.cat-sleep { background: rgba(167,139,250,0.12); border-color: rgba(167,139,250,0.3); color: #c4b5fd; }
+.cat-other { background: rgba(34,211,238,0.12); border-color: rgba(34,211,238,0.3); color: #67e8f9; }
+
+/* Light mode category colors */
+[data-theme="light"] .cat-study { background: rgba(88,101,242,0.08); border-color: rgba(88,101,242,0.25); color: #4f5fd1; }
+[data-theme="light"] .cat-exercise { background: rgba(16,185,129,0.08); border-color: rgba(16,185,129,0.25); color: #059669; }
+[data-theme="light"] .cat-break { background: rgba(245,158,11,0.08); border-color: rgba(245,158,11,0.25); color: #b45309; }
+[data-theme="light"] .cat-revision { background: rgba(236,72,153,0.08); border-color: rgba(236,72,153,0.25); color: #be185d; }
+[data-theme="light"] .cat-meal { background: rgba(234,88,12,0.08); border-color: rgba(234,88,12,0.25); color: #c2410c; }
+[data-theme="light"] .cat-sleep { background: rgba(124,58,237,0.08); border-color: rgba(124,58,237,0.25); color: #6d28d9; }
+[data-theme="light"] .cat-other { background: rgba(6,182,212,0.08); border-color: rgba(6,182,212,0.25); color: #0e7490; }
+
+/* ============================================================
+   MODAL
+   ============================================================ */
+.modal-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.6);
+  backdrop-filter: blur(6px);
+  z-index: 999;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+.modal-overlay.open { display: flex; animation: fadeIn 0.2s ease; }
+@keyframes fadeIn { from { opacity:0; } to { opacity:1; } }
+.modal {
+  background: var(--surface);
+  border: 1px solid var(--border2);
+  border-radius: 18px;
+  padding: 28px;
+  width: 100%;
+  max-width: 480px;
+  box-shadow: var(--shadow);
+  animation: slideUp 0.28s cubic-bezier(0.4,0,0.2,1);
+}
+@keyframes slideUp {
+  from { transform: translateY(24px); opacity:0; }
+  to { transform: translateY(0); opacity:1; }
+}
+.modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 24px;
+}
+.modal-title { font-family: var(--font-display); font-size: 20px; font-weight: 700; }
+.modal-close {
+  width: 32px; height: 32px;
+  border-radius: 8px;
+  border: 1px solid var(--border2);
+  background: var(--bg3);
+  color: var(--text2);
+  cursor: pointer;
+  font-size: 18px;
+  display: flex; align-items: center; justify-content: center;
+  transition: var(--transition);
+}
+.modal-close:hover { background: var(--surface2); color: var(--text); }
+
+/* Form */
+.form-group { margin-bottom: 16px; }
+.form-label { font-size: 13px; font-weight: 600; color: var(--text2); margin-bottom: 7px; display: block; }
+.form-input, .form-select, .form-textarea {
+  width: 100%;
+  padding: 10px 14px;
+  background: var(--bg3);
+  border: 1px solid var(--border2);
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  font-family: var(--font);
+  font-size: 14px;
+  transition: var(--transition);
+  outline: none;
+}
+.form-input:focus, .form-select:focus, .form-textarea:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-glow);
+}
+.form-textarea { resize: vertical; min-height: 80px; }
+.form-select option { background: var(--surface); }
+.form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+/* Priority tags */
+.priority-group { display: flex; gap: 8px; }
+.priority-tag {
+  flex: 1;
+  padding: 8px;
+  border-radius: 8px;
+  border: 2px solid var(--border);
+  background: transparent;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: center;
+  transition: var(--transition);
+  color: var(--text2);
+}
+.priority-tag[data-val="high"].selected,
+.priority-tag[data-val="high"]:hover { border-color: var(--red); background: rgba(248,113,113,0.1); color: var(--red); }
+.priority-tag[data-val="medium"].selected,
+.priority-tag[data-val="medium"]:hover { border-color: var(--orange); background: rgba(251,146,60,0.1); color: var(--orange); }
+.priority-tag[data-val="low"].selected,
+.priority-tag[data-val="low"]:hover { border-color: var(--green); background: rgba(52,211,153,0.1); color: var(--green); }
+
+/* Modal footer */
+.modal-footer { display: flex; gap: 10px; justify-content: flex-end; margin-top: 24px; }
+
+/* ============================================================
+   POMODORO
+   ============================================================ */
+.pomodoro-container {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 32px 0;
+}
+.pomodoro-ring {
+  position: relative;
+  width: 200px;
+  height: 200px;
+  margin-bottom: 24px;
+}
+.pomodoro-ring svg { transform: rotate(-90deg); }
+.ring-bg { fill: none; stroke: var(--bg3); stroke-width: 8; }
+.ring-fg { fill: none; stroke: var(--accent); stroke-width: 8; stroke-linecap: round; transition: stroke-dashoffset 1s linear; filter: drop-shadow(0 0 8px var(--accent-glow)); }
+.pomodoro-time {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-display);
+  font-size: 42px;
+  font-weight: 700;
+  color: var(--text);
+  line-height: 1;
+}
+.pomodoro-mode { font-size: 13px; font-weight: 500; color: var(--text3); margin-top: 4px; }
+.pomodoro-controls { display: flex; gap: 12px; align-items: center; }
+.pom-btn {
+  width: 48px; height: 48px;
+  border-radius: 50%;
+  border: 2px solid var(--border2);
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+  font-size: 18px;
+  display: flex; align-items: center; justify-content: center;
+  transition: var(--transition);
+}
+.pom-btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; width: 56px; height: 56px; font-size: 22px; box-shadow: 0 4px 16px var(--accent-glow); }
+.pom-btn:hover { transform: scale(1.05); }
+.pom-sessions { font-size: 13px; color: var(--text3); margin-top: 20px; display: flex; gap: 6px; align-items: center; }
+.pom-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--bg3); }
+.pom-dot.done { background: var(--accent); }
+
+/* ============================================================
+   TASK LIST (All tasks view)
+   ============================================================ */
+.task-list { display: flex; flex-direction: column; gap: 10px; }
+.task-item {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  transition: var(--transition);
+  animation: chipIn 0.25s ease;
+}
+.task-item:hover { border-color: var(--border2); transform: translateX(2px); }
+.task-item.completed { opacity: 0.5; }
+.task-checkbox {
+  width: 20px; height: 20px;
+  border-radius: 6px;
+  border: 2px solid var(--border2);
+  cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  flex-shrink: 0;
+  transition: var(--transition);
+  background: transparent;
+}
+.task-checkbox.checked { background: var(--accent); border-color: var(--accent); }
+.task-checkbox.checked::after {
+  content: '✓';
+  color: white;
+  font-size: 12px;
+  font-weight: 700;
+}
+.task-info { flex: 1; min-width: 0; }
+.task-name { font-size: 14px; font-weight: 500; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.task-item.completed .task-name { text-decoration: line-through; }
+.task-meta { font-size: 12px; color: var(--text3); margin-top: 3px; display: flex; gap: 8px; }
+.tag {
+  display: inline-flex; align-items: center;
+  padding: 2px 8px;
+  border-radius: 99px;
+  font-size: 11px;
+  font-weight: 600;
+}
+.task-actions { display: flex; gap: 6px; opacity: 0; transition: var(--transition); }
+.task-item:hover .task-actions { opacity: 1; }
+
+/* ============================================================
+   STREAK / WEEKLY
+   ============================================================ */
+.streak-bar { display: flex; gap: 6px; flex-wrap: wrap; }
+.streak-day {
+  width: 32px; height: 32px;
+  border-radius: 8px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 11px; font-weight: 600;
+  cursor: default;
+  transition: var(--transition);
+}
+.streak-day.done { background: var(--accent); color: white; }
+.streak-day.today { background: var(--surface2); color: var(--text); border: 2px solid var(--accent); }
+.streak-day.missed { background: rgba(248,113,113,0.12); color: var(--red); }
+.streak-day.future { background: var(--bg3); color: var(--text3); }
+
+/* ============================================================
+   VIEWS
+   ============================================================ */
+.view { display: none; animation: fadeIn 0.2s ease; }
+.view.active { display: block; }
+
+/* ============================================================
+   SECTIONS
+   ============================================================ */
+.section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 14px;
+}
+.section-title {
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+/* ============================================================
+   TOAST
+   ============================================================ */
+.toast-container {
+  position: fixed;
+  bottom: 24px;
+  right: 24px;
+  z-index: 9999;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.toast {
+  background: var(--surface2);
+  border: 1px solid var(--border2);
+  border-radius: var(--radius-sm);
+  padding: 12px 18px;
+  font-size: 14px;
+  color: var(--text);
+  box-shadow: var(--shadow);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  animation: toastIn 0.3s cubic-bezier(0.4,0,0.2,1);
+  max-width: 320px;
+}
+@keyframes toastIn {
+  from { transform: translateX(100%); opacity:0; }
+  to { transform: translateX(0); opacity:1; }
+}
+.toast.fadeout { animation: toastOut 0.3s forwards; }
+@keyframes toastOut {
+  to { transform: translateX(100%); opacity:0; }
+}
+
+/* ============================================================
+   MOBILE SIDEBAR TOGGLE
+   ============================================================ */
+.mobile-menu-btn {
+  display: none;
+  position: fixed;
+  top: 16px;
+  left: 16px;
+  z-index: 200;
+  width: 40px; height: 40px;
+  background: var(--surface);
+  border: 1px solid var(--border2);
+  border-radius: 10px;
+  cursor: pointer;
+  align-items: center;
+  justify-content: center;
+  color: var(--text);
+}
+.sidebar-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.5);
+  z-index: 99;
+}
+
+/* Filter pills */
+.filter-pills { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
+.pill {
+  padding: 5px 14px;
+  border-radius: 99px;
+  border: 1px solid var(--border2);
+  background: var(--bg3);
+  color: var(--text2);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: var(--transition);
+}
+.pill.active { background: var(--accent); border-color: var(--accent); color: white; }
+.pill:hover:not(.active) { background: var(--surface2); color: var(--text); }
+
+/* ============================================================
+   RESPONSIVE
+   ============================================================ */
+@media (max-width: 900px) {
+  .stats-grid { grid-template-columns: repeat(2, 1fr); }
+}
+@media (max-width: 768px) {
+  .sidebar { transform: translateX(-100%); }
+  .sidebar.open { transform: translateX(0); }
+  .sidebar-overlay.open { display: block; }
+  .mobile-menu-btn { display: flex; }
+  .main { margin-left: 0; padding: 20px 16px; padding-top: 70px; }
+  .stats-grid { grid-template-columns: repeat(2, 1fr); }
+  .form-row { grid-template-columns: 1fr; }
+}
+@media (max-width: 480px) {
+  .stats-grid { grid-template-columns: 1fr 1fr; }
+  .topbar { flex-direction: column; align-items: flex-start; gap: 12px; }
+}
+
+/* Empty state */
+.empty-state {
+  text-align: center;
+  padding: 48px 20px;
+  color: var(--text3);
+}
+.empty-state-icon { font-size: 48px; margin-bottom: 12px; }
+.empty-state-text { font-size: 15px; margin-bottom: 16px; }
+
+/* Streak count */
+.streak-count {
+  font-family: var(--font-display);
+  font-size: 48px;
+  font-weight: 800;
+  color: var(--accent);
+  text-align: center;
+  line-height: 1;
+  margin-bottom: 4px;
+}
+.streak-label { text-align: center; font-size: 13px; color: var(--text3); margin-bottom: 20px; }
+
+/* Notification badge */
+.badge {
+  background: var(--red);
+  color: white;
+  font-size: 9px;
+  font-weight: 700;
+  padding: 2px 5px;
+  border-radius: 99px;
+  margin-left: auto;
+}
+
+/* Two column layout for timetable view */
+.timetable-layout {
+  display: grid;
+  grid-template-columns: 1fr 320px;
+  gap: 20px;
+  align-items: start;
+}
+@media (max-width: 1024px) {
+  .timetable-layout { grid-template-columns: 1fr; }
+  .timetable-sidebar { display: none; }
+}
+</style>
+</head>
+<body>
+
+<!-- Mobile menu btn -->
+<button class="mobile-menu-btn" id="mobileMenuBtn" onclick="toggleSidebar()">
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+    <line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/>
+  </svg>
+</button>
+<div class="sidebar-overlay" id="sidebarOverlay" onclick="toggleSidebar()"></div>
+
+<div class="app-wrapper">
+  <!-- SIDEBAR -->
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-logo">
+      <div class="logo-dot"></div>
+      StudyFlow
+    </div>
+
+    <div class="nav-section">Menu</div>
+    <button class="nav-btn active" data-view="dashboard" onclick="switchView('dashboard', this)">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>
+      Dashboard
+    </button>
+    <button class="nav-btn" data-view="timetable" onclick="switchView('timetable', this)">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+      Timetable
+    </button>
+    <button class="nav-btn" data-view="tasks" onclick="switchView('tasks', this)">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+      All Tasks
+    </button>
+    <button class="nav-btn" data-view="pomodoro" onclick="switchView('pomodoro', this)">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+      Pomodoro
+    </button>
+
+    <div class="nav-section">Progress</div>
+    <button class="nav-btn" data-view="stats" onclick="switchView('stats', this)">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+      Statistics
+    </button>
+
+    <div class="sidebar-bottom">
+      <button class="nav-btn" onclick="toggleTheme()">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" id="themeIcon"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+        <span id="themeLabel">Light Mode</span>
+      </button>
+    </div>
+  </aside>
+
+  <!-- MAIN CONTENT -->
+  <main class="main">
+
+    <!-- DASHBOARD VIEW -->
+    <div id="view-dashboard" class="view active">
+      <div class="topbar">
+        <div class="topbar-left">
+          <h1 id="greeting">Good Morning! 👋</h1>
+          <p id="dateDisplay"></p>
+        </div>
+        <div class="topbar-right">
+          <button class="btn btn-primary" onclick="openAddTaskModal()">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            Add Task
+          </button>
+        </div>
+      </div>
+
+      <!-- Quote -->
+      <div class="quote-card" id="quoteCard">
+        <div class="quote-icon">💡</div>
+        <div>
+          <div class="quote-text" id="quoteText"></div>
+          <div class="quote-author" id="quoteAuthor"></div>
+        </div>
+      </div>
+
+      <!-- Stats -->
+      <div class="stats-grid">
+        <div class="stat-card" style="--accent-color: var(--accent)">
+          <div class="stat-card-label">Today's Tasks</div>
+          <div class="stat-card-value" id="stat-total">0</div>
+          <div class="stat-card-sub">Total scheduled</div>
+        </div>
+        <div class="stat-card" style="--accent-color: var(--green)">
+          <div class="stat-card-label">Completed</div>
+          <div class="stat-card-value" id="stat-done">0</div>
+          <div class="stat-card-sub">Tasks done today</div>
+        </div>
+        <div class="stat-card" style="--accent-color: var(--orange)">
+          <div class="stat-card-label">Pending</div>
+          <div class="stat-card-value" id="stat-pending">0</div>
+          <div class="stat-card-sub">Tasks remaining</div>
+        </div>
+        <div class="stat-card" style="--accent-color: var(--yellow)">
+          <div class="stat-card-label">Streak 🔥</div>
+          <div class="stat-card-value" id="stat-streak">0</div>
+          <div class="stat-card-sub">Days in a row</div>
+        </div>
+      </div>
+
+      <!-- Progress -->
+      <div class="progress-section card" style="margin-bottom:20px;">
+        <div class="progress-label">
+          <span>Daily Progress</span>
+          <span id="progress-pct">0%</span>
+        </div>
+        <div class="progress-bar">
+          <div class="progress-fill" id="progress-fill" style="width:0%"></div>
+        </div>
+      </div>
+
+      <!-- Upcoming tasks -->
+      <div class="section-header">
+        <div class="section-title">Upcoming Tasks</div>
+        <button class="btn btn-ghost btn-sm" onclick="switchView('timetable', document.querySelector('[data-view=timetable]'))">View all →</button>
+      </div>
+      <div id="upcoming-tasks" class="task-list"></div>
+    </div>
+
+    <!-- TIMETABLE VIEW -->
+    <div id="view-timetable" class="view">
+      <div class="topbar">
+        <div class="topbar-left">
+          <h1>Daily Timetable</h1>
+          <p id="timetable-date"></p>
+        </div>
+        <div class="topbar-right">
+          <button class="btn btn-primary" onclick="openAddTaskModal()">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            Add Task
+          </button>
+        </div>
+      </div>
+      <div class="timetable-layout">
+        <div class="card" style="padding:0; overflow:hidden;">
+          <div id="timetable-grid" class="timetable-grid" style="padding:0 16px;"></div>
+        </div>
+        <div class="timetable-sidebar">
+          <!-- Category legend -->
+          <div class="card" style="margin-bottom:16px;">
+            <div class="section-title" style="margin-bottom:14px;">Categories</div>
+            <div id="legend-list" style="display:flex;flex-direction:column;gap:8px;"></div>
+          </div>
+          <!-- Priority summary -->
+          <div class="card">
+            <div class="section-title" style="margin-bottom:14px;">Priority Summary</div>
+            <div style="display:flex;flex-direction:column;gap:10px;">
+              <div style="display:flex;align-items:center;gap:10px;">
+                <div class="priority-dot priority-high"></div>
+                <span style="font-size:13px;color:var(--text2);flex:1;">High Priority</span>
+                <span id="p-high" style="font-family:var(--font-display);font-weight:700;font-size:15px;">0</span>
+              </div>
+              <div style="display:flex;align-items:center;gap:10px;">
+                <div class="priority-dot priority-medium"></div>
+                <span style="font-size:13px;color:var(--text2);flex:1;">Medium Priority</span>
+                <span id="p-med" style="font-family:var(--font-display);font-weight:700;font-size:15px;">0</span>
+              </div>
+              <div style="display:flex;align-items:center;gap:10px;">
+                <div class="priority-dot priority-low"></div>
+                <span style="font-size:13px;color:var(--text2);flex:1;">Low Priority</span>
+                <span id="p-low" style="font-family:var(--font-display);font-weight:700;font-size:15px;">0</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ALL TASKS VIEW -->
+    <div id="view-tasks" class="view">
+      <div class="topbar">
+        <div class="topbar-left"><h1>All Tasks</h1><p>Manage and track your tasks</p></div>
+        <div class="topbar-right">
+          <button class="btn btn-primary" onclick="openAddTaskModal()">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            Add Task
+          </button>
+        </div>
+      </div>
+      <div class="filter-pills" id="filter-pills">
+        <div class="pill active" data-filter="all" onclick="filterTasks('all', this)">All</div>
+        <div class="pill" data-filter="pending" onclick="filterTasks('pending', this)">Pending</div>
+        <div class="pill" data-filter="completed" onclick="filterTasks('completed', this)">Completed</div>
+        <div class="pill" data-filter="high" onclick="filterTasks('high', this)">High Priority</div>
+        <div class="pill" data-filter="study" onclick="filterTasks('study', this)">Study</div>
+        <div class="pill" data-filter="exercise" onclick="filterTasks('exercise', this)">Exercise</div>
+      </div>
+      <div id="all-tasks-list" class="task-list"></div>
+    </div>
+
+    <!-- POMODORO VIEW -->
+    <div id="view-pomodoro" class="view">
+      <div class="topbar">
+        <div class="topbar-left"><h1>Pomodoro Timer</h1><p>25 minutes focus, 5 minutes break</p></div>
+      </div>
+      <div style="max-width:500px;margin:0 auto;">
+        <div class="card" style="margin-bottom:16px;">
+          <div class="pomodoro-container">
+            <div class="pomodoro-ring">
+              <svg width="200" height="200" viewBox="0 0 200 200">
+                <circle class="ring-bg" cx="100" cy="100" r="88"/>
+                <circle class="ring-fg" id="pomRing" cx="100" cy="100" r="88" stroke-dasharray="553" stroke-dashoffset="0"/>
+              </svg>
+              <div class="pomodoro-time">
+                <span id="pom-display">25:00</span>
+                <span class="pomodoro-mode" id="pom-mode">Focus</span>
+              </div>
+            </div>
+            <div class="pomodoro-controls">
+              <button class="pom-btn" onclick="pomReset()" title="Reset">↺</button>
+              <button class="pom-btn primary" id="pomPlayBtn" onclick="pomToggle()">▶</button>
+              <button class="pom-btn" onclick="pomSkip()" title="Skip">⏭</button>
+            </div>
+            <div class="pom-sessions" id="pom-sessions"></div>
+          </div>
+        </div>
+        <!-- Pomodoro settings -->
+        <div class="card">
+          <div class="section-title" style="margin-bottom:14px;">Timer Settings</div>
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label">Focus Duration (min)</label>
+              <input type="number" class="form-input" id="pom-focus-input" value="25" min="1" max="60" onchange="updatePomSettings()">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Break Duration (min)</label>
+              <input type="number" class="form-input" id="pom-break-input" value="5" min="1" max="30" onchange="updatePomSettings()">
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label">Long Break (min)</label>
+              <input type="number" class="form-input" id="pom-longbreak-input" value="15" min="5" max="60" onchange="updatePomSettings()">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Sessions before Long Break</label>
+              <input type="number" class="form-input" id="pom-sessions-input" value="4" min="2" max="8" onchange="updatePomSettings()">
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- STATS VIEW -->
+    <div id="view-stats" class="view">
+      <div class="topbar">
+        <div class="topbar-left"><h1>Statistics</h1><p>Track your consistency and progress</p></div>
+      </div>
+
+      <!-- Streak -->
+      <div class="card" style="margin-bottom:20px;">
+        <div class="streak-count" id="streak-big">0</div>
+        <div class="streak-label">Day Streak 🔥</div>
+        <div class="section-header"><div class="section-title">Last 14 Days</div></div>
+        <div class="streak-bar" id="streak-bar"></div>
+      </div>
+
+      <!-- Weekly breakdown -->
+      <div class="card" style="margin-bottom:20px;">
+        <div class="section-title" style="margin-bottom:16px;">Category Breakdown</div>
+        <div id="cat-breakdown" style="display:flex;flex-direction:column;gap:12px;"></div>
+      </div>
+
+      <!-- Weekly schedule grid -->
+      <div class="card">
+        <div class="section-title" style="margin-bottom:16px;">All Tasks Overview</div>
+        <div id="overview-grid" class="task-list"></div>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<!-- ADD/EDIT TASK MODAL -->
+<div class="modal-overlay" id="taskModal">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title" id="modalTitle">Add New Task</div>
+      <button class="modal-close" onclick="closeTaskModal()">×</button>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Task Name *</label>
+      <input type="text" class="form-input" id="task-name" placeholder="e.g. Math Homework, Morning Run..." maxlength="60">
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Category</label>
+        <select class="form-select" id="task-category">
+          <option value="study">📚 Study</option>
+          <option value="exercise">🏃 Exercise</option>
+          <option value="break">☕ Break</option>
+          <option value="revision">📝 Revision</option>
+          <option value="meal">🍽️ Meal</option>
+          <option value="sleep">😴 Sleep</option>
+          <option value="other">⚡ Other</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Time Slot</label>
+        <select class="form-select" id="task-time" style="max-height:200px;">
+        </select>
+      </div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Priority</label>
+      <div class="priority-group">
+        <button type="button" class="priority-tag selected" data-val="high" onclick="selectPriority('high')">🔴 High</button>
+        <button type="button" class="priority-tag" data-val="medium" onclick="selectPriority('medium')">🟠 Medium</button>
+        <button type="button" class="priority-tag" data-val="low" onclick="selectPriority('low')">🟢 Low</button>
+      </div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Notes (optional)</label>
+      <textarea class="form-textarea" id="task-notes" placeholder="Add details or notes..."></textarea>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeTaskModal()">Cancel</button>
+      <button class="btn btn-primary" onclick="saveTask()">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+        Save Task
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- Toast container -->
+<div class="toast-container" id="toastContainer"></div>
+
+<script>
+/* ============================================================
+   DATA & STATE
+   ============================================================ */
+const QUOTES = [
+  { text: "The secret of getting ahead is getting started.", author: "Mark Twain" },
+  { text: "It always seems impossible until it's done.", author: "Nelson Mandela" },
+  { text: "Don't watch the clock; do what it does. Keep going.", author: "Sam Levenson" },
+  { text: "Education is the passport to the future, for tomorrow belongs to those who prepare for it today.", author: "Malcolm X" },
+  { text: "The expert in anything was once a beginner.", author: "Helen Hayes" },
+  { text: "Success is the sum of small efforts, repeated day in and day out.", author: "Robert Collier" },
+  { text: "You don't have to be great to start, but you have to start to be great.", author: "Zig Ziglar" },
+  { text: "Learning is not attained by chance, it must be sought for with ardor and diligence.", author: "Abigail Adams" },
+  { text: "The beautiful thing about learning is that no one can take it away from you.", author: "B.B. King" },
+  { text: "Push yourself, because no one else is going to do it for you.", author: "Unknown" },
+];
+
+const CATEGORIES = {
+  study: { label: 'Study', emoji: '📚', color: '#7c8cff' },
+  exercise: { label: 'Exercise', emoji: '🏃', color: '#34d399' },
+  break: { label: 'Break', emoji: '☕', color: '#fbbf24' },
+  revision: { label: 'Revision', emoji: '📝', color: '#f472b6' },
+  meal: { label: 'Meal', emoji: '🍽️', color: '#fb923c' },
+  sleep: { label: 'Sleep', emoji: '😴', color: '#a78bfa' },
+  other: { label: 'Other', emoji: '⚡', color: '#22d3ee' },
+};
+
+// State
+let tasks = [];
+let streak = 0;
+let streakHistory = [];
+let editingTaskId = null;
+let selectedPriority = 'high';
+let currentFilter = 'all';
+let pomState = { running: false, mode: 'focus', secondsLeft: 25*60, sessions: 0, focusMins: 25, breakMins: 5, longBreakMins: 15, sessionsBeforeLong: 4 };
+let pomInterval = null;
+
+// Load from localStorage
+function loadData() {
+  try {
+    tasks = JSON.parse(localStorage.getItem('sf_tasks') || '[]');
+    streak = parseInt(localStorage.getItem('sf_streak') || '0');
+    streakHistory = JSON.parse(localStorage.getItem('sf_streak_history') || '[]');
+    checkDailyStreak();
+  } catch(e) { tasks = []; streak = 0; streakHistory = []; }
+}
+
+function saveData() {
+  localStorage.setItem('sf_tasks', JSON.stringify(tasks));
+  localStorage.setItem('sf_streak', streak);
+  localStorage.setItem('sf_streak_history', JSON.stringify(streakHistory));
+}
+
+function checkDailyStreak() {
+  const today = getTodayKey();
+  const todayTasks = tasks.filter(t => t.date === today);
+  const allDone = todayTasks.length > 0 && todayTasks.every(t => t.completed);
+  
+  // Update streak history
+  const existingToday = streakHistory.find(h => h.date === today);
+  if (!existingToday) {
+    streakHistory.push({ date: today, done: allDone });
+    if (streakHistory.length > 30) streakHistory = streakHistory.slice(-30);
+  } else {
+    existingToday.done = allDone;
+  }
+  
+  // Calculate streak
+  if (allDone) {
+    // Check if yesterday was done
+    const yesterdayKey = getDateKey(-1);
+    const yesterdayDone = streakHistory.find(h => h.date === yesterdayKey);
+    if (!yesterdayDone || !yesterdayDone.done) streak = 1;
+    // else streak already counting
+  }
+  
+  saveData();
+}
+
+function getTodayKey() { return new Date().toISOString().split('T')[0]; }
+function getDateKey(offset) {
+  const d = new Date();
+  d.setDate(d.getDate() + offset);
+  return d.toISOString().split('T')[0];
+}
+
+/* ============================================================
+   TASK MANAGEMENT
+   ============================================================ */
+function genId() { return Date.now().toString(36) + Math.random().toString(36).slice(2); }
+
+function openAddTaskModal(hour = null) {
+  editingTaskId = null;
+  document.getElementById('modalTitle').textContent = 'Add New Task';
+  document.getElementById('task-name').value = '';
+  document.getElementById('task-category').value = 'study';
+  document.getElementById('task-notes').value = '';
+  if (hour !== null) document.getElementById('task-time').value = hour;
+  else document.getElementById('task-time').value = new Date().getHours();
+  selectPriority('high');
+  document.getElementById('taskModal').classList.add('open');
+  setTimeout(() => document.getElementById('task-name').focus(), 100);
+}
+
+function openEditTaskModal(id) {
+  const task = tasks.find(t => t.id === id);
+  if (!task) return;
+  editingTaskId = id;
+  document.getElementById('modalTitle').textContent = 'Edit Task';
+  document.getElementById('task-name').value = task.name;
+  document.getElementById('task-category').value = task.category;
+  document.getElementById('task-time').value = task.hour;
+  document.getElementById('task-notes').value = task.notes || '';
+  selectPriority(task.priority);
+  document.getElementById('taskModal').classList.add('open');
+}
+
+function closeTaskModal() {
+  document.getElementById('taskModal').classList.remove('open');
+}
+
+function saveTask() {
+  const name = document.getElementById('task-name').value.trim();
+  if (!name) { showToast('⚠️ Please enter a task name', 'warn'); return; }
+  
+  const task = {
+    id: editingTaskId || genId(),
+    name,
+    category: document.getElementById('task-category').value,
+    hour: parseInt(document.getElementById('task-time').value),
+    notes: document.getElementById('task-notes').value.trim(),
+    priority: selectedPriority,
+    completed: false,
+    date: getTodayKey(),
+    createdAt: Date.now()
+  };
+
+  if (editingTaskId) {
+    const idx = tasks.findIndex(t => t.id === editingTaskId);
+    task.completed = tasks[idx].completed;
+    tasks[idx] = task;
+    showToast('✅ Task updated!');
+  } else {
+    tasks.push(task);
+    showToast('✅ Task added!');
+  }
+  
+  saveData();
+  closeTaskModal();
+  refreshAll();
+}
+
+function deleteTask(id) {
+  tasks = tasks.filter(t => t.id !== id);
+  saveData();
+  refreshAll();
+  showToast('🗑️ Task deleted');
+}
+
+function toggleTask(id) {
+  const task = tasks.find(t => t.id === id);
+  if (!task) return;
+  task.completed = !task.completed;
+  
+  if (task.completed) showToast('🎉 Task completed!');
+  
+  // Check if all done for streak
+  checkDailyStreak();
+  saveData();
+  refreshAll();
+}
+
+function selectPriority(val) {
+  selectedPriority = val;
+  document.querySelectorAll('.priority-tag').forEach(btn => {
+    btn.classList.toggle('selected', btn.dataset.val === val);
+  });
+}
+
+function filterTasks(filter, el) {
+  currentFilter = filter;
+  document.querySelectorAll('.pill').forEach(p => p.classList.remove('active'));
+  if (el) el.classList.add('active');
+  renderTasksList();
+}
+
+/* ============================================================
+   RENDERING
+   ============================================================ */
+function refreshAll() {
+  renderDashboard();
+  renderTimetable();
+  renderTasksList();
+  renderStats();
+  updatePrioritySummary();
+}
+
+function getTodayTasks() {
+  return tasks.filter(t => t.date === getTodayKey())
+              .sort((a,b) => a.hour - b.hour);
+}
+
+function renderDashboard() {
+  const todayTasks = getTodayTasks();
+  const done = todayTasks.filter(t => t.completed).length;
+  const total = todayTasks.length;
+  const pct = total ? Math.round((done/total)*100) : 0;
+
+  document.getElementById('stat-total').textContent = total;
+  document.getElementById('stat-done').textContent = done;
+  document.getElementById('stat-pending').textContent = total - done;
+  document.getElementById('stat-streak').textContent = streak;
+  document.getElementById('progress-pct').textContent = pct + '%';
+  document.getElementById('progress-fill').style.width = pct + '%';
+
+  // Upcoming
+  const container = document.getElementById('upcoming-tasks');
+  const now = new Date().getHours();
+  const upcoming = todayTasks.filter(t => t.hour >= now).slice(0, 5);
+  
+  if (upcoming.length === 0) {
+    container.innerHTML = `<div class="empty-state"><div class="empty-state-icon">📅</div><div class="empty-state-text">No upcoming tasks. Add some tasks to get started!</div><button class="btn btn-primary" onclick="openAddTaskModal()">Add First Task</button></div>`;
+    return;
+  }
+  container.innerHTML = upcoming.map(t => renderTaskItem(t)).join('');
+}
+
+function renderTaskItem(task) {
+  return `
+    <div class="task-item ${task.completed ? 'completed' : ''}" id="ti-${task.id}">
+      <div class="task-checkbox ${task.completed ? 'checked' : ''}" onclick="toggleTask('${task.id}')"></div>
+      <div class="task-info">
+        <div class="task-name">${escHtml(task.name)}</div>
+        <div class="task-meta">
+          <span>${formatHour(task.hour)}</span>
+          <span class="tag cat-${task.category}">${CATEGORIES[task.category].emoji} ${CATEGORIES[task.category].label}</span>
+          <span class="tag" style="color:var(--${task.priority === 'high' ? 'red' : task.priority === 'medium' ? 'orange' : 'green'})">
+            ${task.priority === 'high' ? '🔴' : task.priority === 'medium' ? '🟠' : '🟢'} ${task.priority}
+          </span>
+        </div>
+      </div>
+      <div class="task-actions">
+        <button class="btn btn-ghost btn-sm" onclick="openEditTaskModal('${task.id}')">✏️</button>
+        <button class="btn btn-danger btn-sm" onclick="deleteTask('${task.id}')">🗑️</button>
+      </div>
+    </div>
+  `;
+}
+
+function renderTimetable() {
+  const grid = document.getElementById('timetable-grid');
+  const todayTasks = getTodayTasks();
+  const now = new Date().getHours();
+  const tasksByHour = {};
+  todayTasks.forEach(t => {
+    if (!tasksByHour[t.hour]) tasksByHour[t.hour] = [];
+    tasksByHour[t.hour].push(t);
+  });
+
+  let html = '';
+  for (let h = 5; h <= 23; h++) {
+    const isNow = h === now;
+    const slotTasks = tasksByHour[h] || [];
+    html += `
+      <div class="time-slot ${isNow ? 'current-hour' : ''}" id="slot-${h}">
+        <div class="time-label">${formatHour(h)}</div>
+        <div class="slot-content" id="slot-content-${h}" 
+             ondragover="event.preventDefault(); this.classList.add('drag-over')"
+             ondragleave="this.classList.remove('drag-over')"
+             ondrop="onDrop(event, ${h})">
+          ${slotTasks.map(t => renderTaskChip(t)).join('')}
+          <button class="slot-add-btn" onclick="openAddTaskModal(${h})">+ Add task</button>
+        </div>
+      </div>
+    `;
+  }
+  grid.innerHTML = html;
+
+  // Scroll to current hour
+  const currentSlot = document.getElementById(`slot-${now}`);
+  if (currentSlot) {
+    setTimeout(() => currentSlot.scrollIntoView({ behavior: 'smooth', block: 'center' }), 200);
+  }
+
+  // Legend
+  renderLegend(todayTasks);
+}
+
+function renderTaskChip(task) {
+  return `
+    <div class="task-chip cat-${task.category} ${task.completed ? 'completed' : ''}" 
+         id="chip-${task.id}"
+         draggable="true"
+         ondragstart="onDragStart(event, '${task.id}')">
+      <div class="priority-dot priority-${task.priority}"></div>
+      <span class="task-chip-label">${escHtml(task.name)}</span>
+      <div class="task-chip-actions">
+        <button class="chip-action-btn" onclick="toggleTask('${task.id}')" title="${task.completed ? 'Undo' : 'Complete'}">
+          ${task.completed ? '↩' : '✓'}
+        </button>
+        <button class="chip-action-btn" onclick="openEditTaskModal('${task.id}')" title="Edit">✏</button>
+        <button class="chip-action-btn" onclick="deleteTask('${task.id}')" title="Delete">×</button>
+      </div>
+    </div>
+  `;
+}
+
+function renderLegend(tasks) {
+  const container = document.getElementById('legend-list');
+  const counts = {};
+  tasks.forEach(t => counts[t.category] = (counts[t.category]||0)+1);
+  container.innerHTML = Object.entries(CATEGORIES).map(([key, cat]) => `
+    <div style="display:flex;align-items:center;gap:10px;">
+      <div style="width:12px;height:12px;border-radius:3px;background:${cat.color};flex-shrink:0;"></div>
+      <span style="font-size:13px;color:var(--text2);flex:1;">${cat.emoji} ${cat.label}</span>
+      <span style="font-size:13px;font-weight:600;color:var(--text);">${counts[key]||0}</span>
+    </div>
+  `).join('');
+}
+
+function updatePrioritySummary() {
+  const today = getTodayTasks();
+  document.getElementById('p-high').textContent = today.filter(t=>t.priority==='high').length;
+  document.getElementById('p-med').textContent = today.filter(t=>t.priority==='medium').length;
+  document.getElementById('p-low').textContent = today.filter(t=>t.priority==='low').length;
+}
+
+function renderTasksList() {
+  const container = document.getElementById('all-tasks-list');
+  const today = getTodayTasks();
+  let filtered = today;
+  
+  if (currentFilter === 'pending') filtered = today.filter(t => !t.completed);
+  else if (currentFilter === 'completed') filtered = today.filter(t => t.completed);
+  else if (currentFilter === 'high') filtered = today.filter(t => t.priority === 'high');
+  else if (currentFilter !== 'all') filtered = today.filter(t => t.category === currentFilter);
+
+  if (filtered.length === 0) {
+    container.innerHTML = `<div class="empty-state"><div class="empty-state-icon">📋</div><div class="empty-state-text">No tasks found. Add your first task!</div><button class="btn btn-primary" onclick="openAddTaskModal()">Add Task</button></div>`;
+    return;
+  }
+  container.innerHTML = filtered.map(t => renderTaskItem(t)).join('');
+}
+
+function renderStats() {
+  // Streak
+  document.getElementById('streak-big').textContent = streak;
+
+  // Last 14 days
+  const bar = document.getElementById('streak-bar');
+  const days = ['S','M','T','W','T','F','S'];
+  let html = '';
+  for (let i = 13; i >= 0; i--) {
+    const d = new Date();
+    d.setDate(d.getDate() - i);
+    const key = d.toISOString().split('T')[0];
+    const isToday = i === 0;
+    const hist = streakHistory.find(h => h.date === key);
+    let cls = 'future';
+    if (isToday) cls = 'today';
+    else if (hist && hist.done) cls = 'done';
+    else if (i > 0) cls = 'missed';
+    html += `<div class="streak-day ${cls}" title="${key}">${days[d.getDay()]}</div>`;
+  }
+  bar.innerHTML = html;
+
+  // Category breakdown
+  const today = getTodayTasks();
+  const total = today.length || 1;
+  const cb = document.getElementById('cat-breakdown');
+  cb.innerHTML = Object.entries(CATEGORIES).map(([key, cat]) => {
+    const count = today.filter(t => t.category === key).length;
+    const pct = Math.round((count/total)*100);
+    return `
+      <div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+          <span style="font-size:13px;font-weight:500;">${cat.emoji} ${cat.label}</span>
+          <span style="font-size:12px;color:var(--text3);">${count} tasks</span>
+        </div>
+        <div class="progress-bar" style="height:6px;">
+          <div class="progress-fill" style="width:${pct}%;background:${cat.color};"></div>
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  // Overview
+  const ov = document.getElementById('overview-grid');
+  if (today.length === 0) {
+    ov.innerHTML = `<div class="empty-state"><div class="empty-state-icon">📊</div><div class="empty-state-text">Add tasks to see statistics</div></div>`;
+    return;
+  }
+  ov.innerHTML = today.map(t => renderTaskItem(t)).join('');
+}
+
+/* ============================================================
+   DRAG & DROP
+   ============================================================ */
+let dragTaskId = null;
+
+function onDragStart(e, id) {
+  dragTaskId = id;
+  e.dataTransfer.effectAllowed = 'move';
+}
+
+function onDrop(e, hour) {
+  e.preventDefault();
+  e.currentTarget.classList.remove('drag-over');
+  if (!dragTaskId) return;
+  const task = tasks.find(t => t.id === dragTaskId);
+  if (task) {
+    task.hour = hour;
+    saveData();
+    refreshAll();
+    showToast(`⏰ Moved to ${formatHour(hour)}`);
+  }
+  dragTaskId = null;
+}
+
+/* ============================================================
+   POMODORO
+   ============================================================ */
+const CIRCUMFERENCE = 2 * Math.PI * 88; // r=88
+
+function updatePomDisplay() {
+  const mins = Math.floor(pomState.secondsLeft / 60);
+  const secs = pomState.secondsLeft % 60;
+  document.getElementById('pom-display').textContent = `${String(mins).padStart(2,'0')}:${String(secs).padStart(2,'0')}`;
+  document.getElementById('pom-mode').textContent = pomState.mode === 'focus' ? '🎯 Focus' : pomState.mode === 'break' ? '☕ Short Break' : '🌴 Long Break';
+  
+  const total = (pomState.mode === 'focus' ? pomState.focusMins : pomState.mode === 'break' ? pomState.breakMins : pomState.longBreakMins) * 60;
+  const progress = 1 - (pomState.secondsLeft / total);
+  const offset = CIRCUMFERENCE * (1 - progress);
+  document.getElementById('pomRing').style.strokeDashoffset = offset;
+  document.getElementById('pomRing').style.strokeDasharray = CIRCUMFERENCE;
+  document.getElementById('pomRing').style.stroke = pomState.mode === 'focus' ? 'var(--accent)' : pomState.mode === 'break' ? 'var(--green)' : 'var(--orange)';
+  
+  // Sessions dots
+  const sessEl = document.getElementById('pom-sessions');
+  let html = '<span style="margin-right:6px;font-size:12px;color:var(--text3);">Sessions:</span>';
+  for (let i = 0; i < pomState.sessionsBeforeLong; i++) {
+    html += `<div class="pom-dot ${i < pomState.sessions ? 'done' : ''}"></div>`;
+  }
+  sessEl.innerHTML = html;
+}
+
+function pomToggle() {
+  if (pomState.running) {
+    clearInterval(pomInterval);
+    pomState.running = false;
+    document.getElementById('pomPlayBtn').textContent = '▶';
+  } else {
+    pomState.running = true;
+    document.getElementById('pomPlayBtn').textContent = '⏸';
+    pomInterval = setInterval(() => {
+      pomState.secondsLeft--;
+      if (pomState.secondsLeft <= 0) pomNext();
+      updatePomDisplay();
+    }, 1000);
+  }
+}
+
+function pomNext() {
+  clearInterval(pomInterval);
+  pomState.running = false;
+  document.getElementById('pomPlayBtn').textContent = '▶';
+  
+  if (pomState.mode === 'focus') {
+    pomState.sessions++;
+    if (pomState.sessions >= pomState.sessionsBeforeLong) {
+      pomState.mode = 'longBreak';
+      pomState.secondsLeft = pomState.longBreakMins * 60;
+      pomState.sessions = 0;
+      showToast('🌴 Time for a long break!');
+    } else {
+      pomState.mode = 'break';
+      pomState.secondsLeft = pomState.breakMins * 60;
+      showToast('☕ Take a short break!');
+    }
+  } else {
+    pomState.mode = 'focus';
+    pomState.secondsLeft = pomState.focusMins * 60;
+    showToast('🎯 Back to focus!');
+  }
+  
+  // Browser notification
+  if (Notification.permission === 'granted') {
+    new Notification('StudyFlow', { body: pomState.mode === 'focus' ? 'Time to focus!' : 'Take a break!', icon: '🍅' });
+  }
+  
+  updatePomDisplay();
+}
+
+function pomReset() {
+  clearInterval(pomInterval);
+  pomState.running = false;
+  pomState.mode = 'focus';
+  pomState.secondsLeft = pomState.focusMins * 60;
+  document.getElementById('pomPlayBtn').textContent = '▶';
+  updatePomDisplay();
+}
+
+function pomSkip() { pomNext(); }
+
+function updatePomSettings() {
+  pomState.focusMins = parseInt(document.getElementById('pom-focus-input').value) || 25;
+  pomState.breakMins = parseInt(document.getElementById('pom-break-input').value) || 5;
+  pomState.longBreakMins = parseInt(document.getElementById('pom-longbreak-input').value) || 15;
+  pomState.sessionsBeforeLong = parseInt(document.getElementById('pom-sessions-input').value) || 4;
+  if (!pomState.running) pomReset();
+  updatePomDisplay();
+}
+
+/* ============================================================
+   UI HELPERS
+   ============================================================ */
+function formatHour(h) {
+  if (h === 0) return '12:00 AM';
+  if (h === 12) return '12:00 PM';
+  return h < 12 ? `${h}:00 AM` : `${h-12}:00 PM`;
+}
+
+function escHtml(s) {
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function showToast(msg, type='info') {
+  const tc = document.getElementById('toastContainer');
+  const t = document.createElement('div');
+  t.className = 'toast';
+  t.textContent = msg;
+  tc.appendChild(t);
+  setTimeout(() => { t.classList.add('fadeout'); setTimeout(() => t.remove(), 300); }, 2500);
+}
+
+function toggleTheme() {
+  const html = document.documentElement;
+  const isDark = html.dataset.theme === 'dark';
+  html.dataset.theme = isDark ? 'light' : 'dark';
+  document.getElementById('themeLabel').textContent = isDark ? 'Dark Mode' : 'Light Mode';
+  localStorage.setItem('sf_theme', html.dataset.theme);
+}
+
+function toggleSidebar() {
+  document.getElementById('sidebar').classList.toggle('open');
+  document.getElementById('sidebarOverlay').classList.toggle('open');
+}
+
+function switchView(viewId, el) {
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('view-' + viewId).classList.add('active');
+  if (el) el.classList.add('active');
+  if (window.innerWidth <= 768) toggleSidebar();
+  refreshAll();
+}
+
+function setGreeting() {
+  const h = new Date().getHours();
+  const greetings = [
+    [5, 'Good Morning! ☀️'],
+    [12, 'Good Afternoon! 👋'],
+    [17, 'Good Evening! 🌆'],
+    [24, 'Good Night! 🌙']
+  ];
+  const g = greetings.find(([end]) => h < end) || greetings[greetings.length-1];
+  document.getElementById('greeting').textContent = g[1];
+  
+  const days = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+  const months = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+  const now = new Date();
+  const dateStr = `${days[now.getDay()]}, ${months[now.getMonth()]} ${now.getDate()}, ${now.getFullYear()}`;
+  document.getElementById('dateDisplay').textContent = dateStr;
+  document.getElementById('timetable-date').textContent = dateStr;
+}
+
+function setRandomQuote() {
+  const q = QUOTES[Math.floor(Math.random() * QUOTES.length)];
+  document.getElementById('quoteText').textContent = `"${q.text}"`;
+  document.getElementById('quoteAuthor').textContent = `— ${q.author}`;
+}
+
+function populateTimeSelect() {
+  const sel = document.getElementById('task-time');
+  sel.innerHTML = '';
+  for (let h = 5; h <= 23; h++) {
+    const opt = document.createElement('option');
+    opt.value = h;
+    opt.textContent = formatHour(h);
+    sel.appendChild(opt);
+  }
+  sel.value = new Date().getHours();
+}
+
+// Request notification permission
+function requestNotifications() {
+  if ('Notification' in window && Notification.permission === 'default') {
+    Notification.requestPermission();
+  }
+}
+
+// Check upcoming tasks every minute
+function startReminderLoop() {
+  setInterval(() => {
+    const now = new Date();
+    const h = now.getHours();
+    const m = now.getMinutes();
+    if (m === 55) { // 5 min warning
+      const upcoming = getTodayTasks().filter(t => t.hour === h+1 && !t.completed);
+      upcoming.forEach(t => {
+        showToast(`⏰ Upcoming in 5 min: ${t.name}`);
+        if (Notification.permission === 'granted') {
+          new Notification('StudyFlow — Upcoming Task', { body: `${t.name} starts in 5 minutes!` });
+        }
+      });
+    }
+  }, 60000);
+}
+
+/* ============================================================
+   INIT
+   ============================================================ */
+function init() {
+  // Load theme
+  const savedTheme = localStorage.getItem('sf_theme') || 'dark';
+  document.documentElement.dataset.theme = savedTheme;
+  document.getElementById('themeLabel').textContent = savedTheme === 'dark' ? 'Light Mode' : 'Dark Mode';
+
+  loadData();
+  setGreeting();
+  setRandomQuote();
+  populateTimeSelect();
+  updatePomDisplay();
+  refreshAll();
+  requestNotifications();
+  startReminderLoop();
+
+  // Modal: close on overlay click
+  document.getElementById('taskModal').addEventListener('click', e => {
+    if (e.target === document.getElementById('taskModal')) closeTaskModal();
+  });
+
+  // Keyboard shortcut
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') closeTaskModal();
+    if (e.key === 'n' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); openAddTaskModal(); }
+  });
+
+  // Add some demo tasks if first time
+  if (tasks.length === 0) {
+    const today = getTodayKey();
+    const demotasks = [
+      { name: 'Morning Workout', category: 'exercise', hour: 6, priority: 'high', notes: 'Cardio + stretching' },
+      { name: 'Breakfast', category: 'meal', hour: 7, priority: 'medium', notes: '' },
+      { name: 'Mathematics Chapter 5', category: 'study', hour: 9, priority: 'high', notes: 'Solve exercises 5.1-5.3' },
+      { name: 'Physics Revision', category: 'revision', hour: 11, priority: 'high', notes: 'Revise thermodynamics' },
+      { name: 'Lunch Break', category: 'meal', hour: 13, priority: 'low', notes: '' },
+      { name: 'Chemistry Lab Prep', category: 'study', hour: 14, priority: 'medium', notes: 'Prepare for lab tomorrow' },
+      { name: 'Short Break', category: 'break', hour: 16, priority: 'low', notes: '' },
+      { name: 'English Essay Draft', category: 'study', hour: 17, priority: 'medium', notes: 'Write first draft' },
+      { name: 'Dinner', category: 'meal', hour: 19, priority: 'low', notes: '' },
+      { name: 'History Notes Review', category: 'revision', hour: 20, priority: 'medium', notes: 'Chapters 8-10' },
+    ];
+    demotasks.forEach(d => {
+      tasks.push({ id: genId(), date: today, completed: false, createdAt: Date.now(), ...d });
+    });
+    saveData();
+    refreshAll();
+    showToast('👋 Welcome! Sample tasks loaded.');
+  }
+}
+
+document.addEventListener('DOMContentLoaded', init);
+</script>
+</body>
+</html>
